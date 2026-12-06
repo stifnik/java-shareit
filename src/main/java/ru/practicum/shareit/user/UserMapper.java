@@ -1,5 +1,6 @@
 package ru.practicum.shareit.user;
 
+import ru.practicum.shareit.exception.BlankFieldException;
 import ru.practicum.shareit.user.dto.UserDto;
 
 public final class UserMapper {
@@ -16,8 +17,12 @@ public final class UserMapper {
 
     public static User updateUserFields(User user, UserDto changes) {
         User updated = new User(user.getId(), user.getName(), user.getEmail());
-        if (changes.getName() != null) {
-            updated.setName(changes.getName());
+        String name = changes.getName();
+        if (name != null) {
+            if (name.isBlank()) {
+                throw new BlankFieldException("name");
+            }
+            updated.setName(name);
         }
         if (changes.getEmail() != null) {
             updated.setEmail(changes.getEmail());

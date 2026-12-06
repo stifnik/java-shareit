@@ -1,5 +1,6 @@
 package ru.practicum.shareit.item;
 
+import ru.practicum.shareit.exception.BlankFieldException;
 import ru.practicum.shareit.item.dto.ItemDto;
 import ru.practicum.shareit.item.model.Item;
 import ru.practicum.shareit.request.ItemRequest;
@@ -22,11 +23,19 @@ public final class ItemMapper {
     public static Item updateItemFields(Item item, ItemDto changes) {
         Item updated = new Item(item.getId(), item.getName(), item.getDescription(), item.isAvailable(),
                 item.getOwner(), item.getRequest());
-        if (changes.getName() != null) {
-            updated.setName(changes.getName());
+        String name = changes.getName();
+        if (name != null) {
+            if (name.isBlank()) {
+                throw new BlankFieldException("name");
+            }
+            updated.setName(name);
         }
-        if (changes.getDescription() != null) {
-            updated.setDescription(changes.getDescription());
+        String description = changes.getDescription();
+        if (description != null) {
+            if (description.isBlank()) {
+                throw new BlankFieldException("description");
+            }
+            updated.setDescription(description);
         }
         if (changes.getAvailable() != null) {
             updated.setAvailable(changes.getAvailable());
