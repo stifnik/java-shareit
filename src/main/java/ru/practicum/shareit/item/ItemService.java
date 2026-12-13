@@ -1,5 +1,8 @@
 package ru.practicum.shareit.item;
 
+import ru.practicum.shareit.item.dto.CommentCreateDto;
+import ru.practicum.shareit.item.dto.CommentDto;
+import ru.practicum.shareit.item.dto.ItemDetailsDto;
 import ru.practicum.shareit.item.dto.ItemDto;
 
 import java.util.List;
@@ -9,9 +12,11 @@ public interface ItemService {
 
     ItemDto update(long ownerId, long itemId, ItemDto dto);
 
-    ItemDto findById(long itemId);
+    ItemDetailsDto findById(long itemId);
 
-    List<ItemDto> findByOwner(long ownerId);
+    List<ItemDetailsDto> findByOwner(long ownerId);
 
     List<ItemDto> search(String text);
+
+    CommentDto addComment(long authorId, long itemId, CommentCreateDto dto);
 }
