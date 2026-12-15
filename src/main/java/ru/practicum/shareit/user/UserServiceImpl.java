@@ -9,8 +9,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import ru.practicum.shareit.exception.BadRequestException;
-import ru.practicum.shareit.exception.BlankFieldException;
 import ru.practicum.shareit.exception.NotFoundException;
 import ru.practicum.shareit.user.dto.UserDto;
 
@@ -29,7 +27,6 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public UserDto create(UserDto dto) {
-        validate(dto);
         requireUniqueEmail(dto.getEmail(), null);
         User saved = repository.save(UserMapper.toUser(dto));
         log.info("Created user {}", saved.getId());
@@ -40,13 +37,9 @@ public class UserServiceImpl implements UserService {
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public UserDto update(long userId, UserDto dto) {
         User user = findUser(userId);
-        String name = dto.getName();
-        if (name != null && name.isBlank()) {
-            throw new BlankFieldException("name");
-        }
-        String email = dto.getEmail() == null ? user.getEmail() : dto.getEmail();
-        UserDto result = new UserDto(userId, name == null ? user.getName() : name, email);
+        UserDto result = UserMapper.toUpdatedUserDto(user, dto);
         validate(result);
+        String email = result.getEmail();
         if (!user.getEmail().equals(email)) {
             requireUniqueEmail(email, userId);
             user.setEmail(email);
@@ -84,12 +77,6 @@ public class UserServiceImpl implements UserService {
         Set<ConstraintViolation<UserDto>> violations = validator.validate(dto);
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
-        }
-        if (dto.getName().length() > 255) {
-            throw new BadRequestException("User name must be at most 255 characters");
-        }
-        if (dto.getEmail().length() > 512) {
-            throw new BadRequestException("Email must be at most 512 characters");
         }
     }
 

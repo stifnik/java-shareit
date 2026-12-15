@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ru.practicum.shareit.booking.dto.BookingCreateDto;
 import ru.practicum.shareit.booking.dto.BookingDto;
-import ru.practicum.shareit.exception.BadRequestException;
 
 import java.util.List;
 
@@ -32,12 +31,8 @@ public class BookingController {
 
     @PatchMapping("/{bookingId}")
     public BookingDto decide(@RequestHeader(USER_ID_HEADER) long ownerId, @PathVariable long bookingId,
-                             @RequestParam String approved) {
-        boolean isApproved = "true".equals(approved);
-        if (!isApproved && !"false".equals(approved)) {
-            throw new BadRequestException("approved must be true or false");
-        }
-        return service.decide(ownerId, bookingId, isApproved);
+                             @RequestParam boolean approved) {
+        return service.decide(ownerId, bookingId, approved);
     }
 
     @GetMapping("/{bookingId}")

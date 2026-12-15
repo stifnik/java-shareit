@@ -47,7 +47,7 @@ public class ApiExceptionHandler {
         return new ErrorResponse(message);
     }
 
-    @ExceptionHandler({ConstraintViolationException.class, BlankFieldException.class, BadRequestException.class})
+    @ExceptionHandler({ConstraintViolationException.class, BadRequestException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleBadRequest(RuntimeException exception) {
         return new ErrorResponse(exception.getMessage());

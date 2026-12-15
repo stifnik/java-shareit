@@ -28,10 +28,8 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingDto create(long bookerId, BookingCreateDto dto) {
-        LocalDateTime start = dto.getStart();
-        LocalDateTime end = dto.getEnd();
-        if (start.isBefore(LocalDateTime.now()) || !end.isAfter(start)) {
-            throw new BadRequestException("Booking must start in the future and end after it starts");
+        if (!dto.getEnd().isAfter(dto.getStart())) {
+            throw new BadRequestException("Booking must end after it starts");
         }
         User booker = users.findById(bookerId).orElseThrow(() -> userNotFound(bookerId));
         Item item = items.findById(dto.getItemId())
@@ -43,13 +41,9 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Item " + item.getId() + " is unavailable for booking");
         }
 
-        Booking booking = new Booking();
-        booking.setStart(start);
-        booking.setEnd(end);
-        booking.setItem(item);
-        booking.setBooker(booker);
+        Booking booking = BookingMapper.toBooking(dto, item, booker);
         booking.setStatus(BookingStatus.WAITING);
-        return toDto(repository.save(booking));
+        return BookingMapper.toBookingDto(repository.save(booking));
     }
 
     @Override
@@ -63,16 +57,17 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Booking " + bookingId + " has already been decided");
         }
         booking.setStatus(approved ? BookingStatus.APPROVED : BookingStatus.REJECTED);
-        return toDto(booking);
+        return BookingMapper.toBookingDto(booking);
     }
 
     @Override
     public BookingDto findById(long userId, long bookingId) {
+        requireUserExists(userId);
         Booking booking = findBooking(bookingId);
         if (booking.getBooker().getId() != userId && booking.getItem().getOwner().getId() != userId) {
             throw bookingNotFound(bookingId);
         }
-        return toDto(booking);
+        return BookingMapper.toBookingDto(booking);
     }
 
     @Override
@@ -90,19 +85,16 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private List<BookingDto> findByUserAndState(long userId, BookingState state, boolean forOwner) {
-        if (!users.existsById(userId)) {
-            throw userNotFound(userId);
-        }
+        requireUserExists(userId);
         return repository.findByUserAndState(userId, forOwner, state.name(), LocalDateTime.now()).stream()
-                .map(BookingServiceImpl::toDto)
+                .map(BookingMapper::toBookingDto)
                 .toList();
     }
 
-    private static BookingDto toDto(Booking booking) {
-        Item item = booking.getItem();
-        return new BookingDto(booking.getId(), booking.getStart(), booking.getEnd(),
-                new BookingDto.ItemDto(item.getId(), item.getName()),
-                new BookingDto.BookerDto(booking.getBooker().getId()), booking.getStatus());
+    private void requireUserExists(long userId) {
+        if (!users.existsById(userId)) {
+            throw userNotFound(userId);
+        }
     }
 
     private NotFoundException userNotFound(long id) {

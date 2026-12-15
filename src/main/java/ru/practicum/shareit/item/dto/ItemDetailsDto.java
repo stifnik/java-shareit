@@ -12,10 +12,6 @@ public class ItemDetailsDto extends ItemDto {
     private final BookingDates lastBooking;
     private final BookingDates nextBooking;
 
-    public ItemDetailsDto(ItemDto item, List<CommentDto> comments) {
-        this(item, comments, null, null);
-    }
-
     public ItemDetailsDto(ItemDto item, List<CommentDto> comments, BookingDates lastBooking,
                           BookingDates nextBooking) {
         super(item.getId(), item.getName(), item.getDescription(), item.getAvailable(), item.getRequestId());

@@ -12,11 +12,11 @@ public interface ItemService {
 
     ItemDto update(long ownerId, long itemId, ItemDto dto);
 
-    ItemDetailsDto findById(long itemId);
+    ItemDetailsDto findById(long userId, long itemId);
 
     List<ItemDetailsDto> findByOwner(long ownerId);
 
-    List<ItemDto> search(String text);
+    List<ItemDto> search(long userId, String text);
 
     CommentDto addComment(long authorId, long itemId, CommentCreateDto dto);
 }

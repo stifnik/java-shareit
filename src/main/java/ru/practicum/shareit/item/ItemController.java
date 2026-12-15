@@ -42,7 +42,7 @@ public class ItemController {
 
     @GetMapping("/{itemId}")
     public ItemDetailsDto findById(@RequestHeader(USER_ID_HEADER) long userId, @PathVariable long itemId) {
-        return service.findById(itemId);
+        return service.findById(userId, itemId);
     }
 
     @GetMapping
@@ -52,7 +52,7 @@ public class ItemController {
 
     @GetMapping("/search")
     public List<ItemDto> search(@RequestHeader(USER_ID_HEADER) long userId, @RequestParam String text) {
-        return service.search(text);
+        return service.search(userId, text);
     }
 
     @PostMapping("/{itemId}/comment")

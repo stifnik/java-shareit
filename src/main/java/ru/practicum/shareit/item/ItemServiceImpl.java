@@ -12,12 +12,10 @@ import ru.practicum.shareit.booking.Booking;
 import ru.practicum.shareit.booking.BookingRepository;
 import ru.practicum.shareit.booking.BookingStatus;
 import ru.practicum.shareit.exception.BadRequestException;
-import ru.practicum.shareit.exception.BlankFieldException;
 import ru.practicum.shareit.exception.NotFoundException;
 import ru.practicum.shareit.item.dto.CommentCreateDto;
 import ru.practicum.shareit.item.dto.CommentDto;
 import ru.practicum.shareit.item.dto.ItemDetailsDto;
-import ru.practicum.shareit.item.dto.ItemDetailsDto.BookingDates;
 import ru.practicum.shareit.item.dto.ItemDto;
 import ru.practicum.shareit.item.model.Item;
 import ru.practicum.shareit.user.User;
@@ -45,7 +43,6 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional
     public ItemDto create(long ownerId, ItemDto dto) {
-        validate(dto);
         User owner = findUser(ownerId);
         Item saved = repository.save(ItemMapper.toItem(dto, owner));
         log.info("Created item {} for user {}", saved.getId(), ownerId);
@@ -55,25 +52,17 @@ public class ItemServiceImpl implements ItemService {
     @Override
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     public ItemDto update(long ownerId, long itemId, ItemDto dto) {
-        findUser(ownerId);
+        requireUserExists(ownerId);
         Item item = findItem(itemId);
         if (item.getOwner().getId() != ownerId) {
             throw itemNotFound(itemId);
         }
 
-        String name = dto.getName();
-        if (name != null) {
-            if (name.isBlank()) {
-                throw new BlankFieldException("name");
-            }
-            item.setName(name);
+        if (dto.getName() != null) {
+            item.setName(dto.getName());
         }
-        String description = dto.getDescription();
-        if (description != null) {
-            if (description.isBlank()) {
-                throw new BlankFieldException("description");
-            }
-            item.setDescription(description);
+        if (dto.getDescription() != null) {
+            item.setDescription(dto.getDescription());
         }
         if (dto.getAvailable() != null) {
             item.setAvailable(dto.getAvailable());
@@ -86,17 +75,18 @@ public class ItemServiceImpl implements ItemService {
     }
 
     @Override
-    public ItemDetailsDto findById(long itemId) {
+    public ItemDetailsDto findById(long userId, long itemId) {
+        requireUserExists(userId);
         Item item = findItem(itemId);
         List<CommentDto> itemComments = comments.findByItemIds(List.of(itemId)).stream()
-                .map(ItemMapper::toCommentDto)
+                .map(CommentMapper::toCommentDto)
                 .toList();
-        return new ItemDetailsDto(ItemMapper.toItemDto(item), itemComments);
+        return ItemMapper.toItemDetailsDto(item, itemComments, null, null);
     }
 
     @Override
     public List<ItemDetailsDto> findByOwner(long ownerId) {
-        findUser(ownerId);
+        requireUserExists(ownerId);
         List<Item> ownedItems = repository.findByOwner_IdOrderById(ownerId);
         if (ownedItems.isEmpty()) {
             return List.of();
@@ -104,28 +94,27 @@ public class ItemServiceImpl implements ItemService {
 
         List<Long> itemIds = ownedItems.stream().map(Item::getId).toList();
         Map<Long, List<CommentDto>> commentsByItem = findComments(itemIds);
-        Map<Long, BookingDates> lastBookings = new HashMap<>();
-        Map<Long, BookingDates> nextBookings = new HashMap<>();
+        Map<Long, Booking> lastBookings = new HashMap<>();
+        Map<Long, Booking> nextBookings = new HashMap<>();
         LocalDateTime now = LocalDateTime.now();
         for (Booking booking : bookings.findNearestApprovedBookings(itemIds, now)) {
             long itemId = booking.getItem().getId();
-            BookingDates dates = new BookingDates(booking.getId(), booking.getBooker().getId(),
-                    booking.getStart(), booking.getEnd());
             if (booking.getStart().isAfter(now)) {
-                nextBookings.put(itemId, dates);
+                nextBookings.put(itemId, booking);
             } else {
-                lastBookings.putIfAbsent(itemId, dates);
+                lastBookings.putIfAbsent(itemId, booking);
             }
         }
         return ownedItems.stream()
-                .map(item -> new ItemDetailsDto(ItemMapper.toItemDto(item),
+                .map(item -> ItemMapper.toItemDetailsDto(item,
                         commentsByItem.getOrDefault(item.getId(), List.of()),
                         lastBookings.get(item.getId()), nextBookings.get(item.getId())))
                 .toList();
     }
 
     @Override
-    public List<ItemDto> search(String text) {
+    public List<ItemDto> search(long userId, String text) {
+        requireUserExists(userId);
         if (text.isBlank()) {
             return List.of();
         }
@@ -144,27 +133,20 @@ public class ItemServiceImpl implements ItemService {
             throw new BadRequestException("Only a user who has completed a booking for this item can comment");
         }
 
-        Comment comment = new Comment();
-        comment.setText(dto.getText());
-        comment.setItem(item);
-        comment.setAuthor(author);
-        comment.setCreated(now);
-        return ItemMapper.toCommentDto(comments.save(comment));
+        Comment comment = CommentMapper.toComment(dto, item, author, now);
+        return CommentMapper.toCommentDto(comments.save(comment));
     }
 
     private Map<Long, List<CommentDto>> findComments(Collection<Long> itemIds) {
         return comments.findByItemIds(itemIds).stream()
                 .collect(Collectors.groupingBy(comment -> comment.getItem().getId(),
-                        Collectors.mapping(ItemMapper::toCommentDto, Collectors.toList())));
+                        Collectors.mapping(CommentMapper::toCommentDto, Collectors.toList())));
     }
 
     private void validate(ItemDto dto) {
         Set<ConstraintViolation<ItemDto>> violations = validator.validate(dto);
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
-        }
-        if (dto.getName().length() > 255) {
-            throw new BadRequestException("Item name must be at most 255 characters");
         }
     }
 
@@ -174,7 +156,17 @@ public class ItemServiceImpl implements ItemService {
 
     private User findUser(long userId) {
         return users.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User " + userId + " was not found"));
+                .orElseThrow(() -> userNotFound(userId));
+    }
+
+    private void requireUserExists(long userId) {
+        if (!users.existsById(userId)) {
+            throw userNotFound(userId);
+        }
+    }
+
+    private NotFoundException userNotFound(long userId) {
+        return new NotFoundException("User " + userId + " was not found");
     }
 
     private NotFoundException itemNotFound(long itemId) {
