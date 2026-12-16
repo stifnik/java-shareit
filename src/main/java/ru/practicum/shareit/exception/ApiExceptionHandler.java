@@ -1,6 +1,8 @@
 package ru.practicum.shareit.exception;
 
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,10 +20,22 @@ public class ApiExceptionHandler {
         return new ErrorResponse(exception.getMessage());
     }
 
+    @ExceptionHandler(ForbiddenException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorResponse handleForbidden(ForbiddenException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
     @ExceptionHandler(DuplicateEmailException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleDuplicateEmail(DuplicateEmailException exception) {
         return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler({ConcurrencyFailureException.class, DataIntegrityViolationException.class})
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleDataConflict() {
+        return new ErrorResponse("Request conflicts with existing data");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -33,9 +47,9 @@ public class ApiExceptionHandler {
         return new ErrorResponse(message);
     }
 
-    @ExceptionHandler({ConstraintViolationException.class, BlankFieldException.class})
+    @ExceptionHandler({ConstraintViolationException.class, BadRequestException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErrorResponse handleInvalidUpdate(RuntimeException exception) {
+    public ErrorResponse handleBadRequest(RuntimeException exception) {
         return new ErrorResponse(exception.getMessage());
     }
 }

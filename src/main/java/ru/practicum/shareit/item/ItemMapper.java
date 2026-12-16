@@ -1,10 +1,15 @@
 package ru.practicum.shareit.item;
 
-import ru.practicum.shareit.exception.BlankFieldException;
+import ru.practicum.shareit.booking.Booking;
+import ru.practicum.shareit.item.dto.CommentDto;
+import ru.practicum.shareit.item.dto.ItemDetailsDto;
+import ru.practicum.shareit.item.dto.ItemDetailsDto.BookingDates;
 import ru.practicum.shareit.item.dto.ItemDto;
 import ru.practicum.shareit.item.model.Item;
 import ru.practicum.shareit.request.ItemRequest;
 import ru.practicum.shareit.user.User;
+
+import java.util.List;
 
 public final class ItemMapper {
     private ItemMapper() {
@@ -20,26 +25,15 @@ public final class ItemMapper {
         return new Item(null, dto.getName(), dto.getDescription(), dto.getAvailable(), owner, null);
     }
 
-    public static Item updateItemFields(Item item, ItemDto changes) {
-        Item updated = new Item(item.getId(), item.getName(), item.getDescription(), item.isAvailable(),
-                item.getOwner(), item.getRequest());
-        String name = changes.getName();
-        if (name != null) {
-            if (name.isBlank()) {
-                throw new BlankFieldException("name");
-            }
-            updated.setName(name);
+    public static ItemDetailsDto toItemDetailsDto(Item item, List<CommentDto> comments, Booking lastBooking,
+                                                  Booking nextBooking) {
+        return new ItemDetailsDto(toItemDto(item), comments, toBookingDates(lastBooking), toBookingDates(nextBooking));
+    }
+
+    private static BookingDates toBookingDates(Booking booking) {
+        if (booking == null) {
+            return null;
         }
-        String description = changes.getDescription();
-        if (description != null) {
-            if (description.isBlank()) {
-                throw new BlankFieldException("description");
-            }
-            updated.setDescription(description);
-        }
-        if (changes.getAvailable() != null) {
-            updated.setAvailable(changes.getAvailable());
-        }
-        return updated;
+        return new BookingDates(booking.getId(), booking.getBooker().getId(), booking.getStart(), booking.getEnd());
     }
 }

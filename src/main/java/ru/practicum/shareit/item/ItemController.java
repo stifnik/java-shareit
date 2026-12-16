@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import ru.practicum.shareit.item.dto.CommentCreateDto;
+import ru.practicum.shareit.item.dto.CommentDto;
+import ru.practicum.shareit.item.dto.ItemDetailsDto;
 import ru.practicum.shareit.item.dto.ItemDto;
 
 import java.util.List;
@@ -38,17 +41,23 @@ public class ItemController {
     }
 
     @GetMapping("/{itemId}")
-    public ItemDto findById(@RequestHeader(USER_ID_HEADER) long userId, @PathVariable long itemId) {
-        return service.findById(itemId);
+    public ItemDetailsDto findById(@RequestHeader(USER_ID_HEADER) long userId, @PathVariable long itemId) {
+        return service.findById(userId, itemId);
     }
 
     @GetMapping
-    public List<ItemDto> findByOwner(@RequestHeader(USER_ID_HEADER) long ownerId) {
+    public List<ItemDetailsDto> findByOwner(@RequestHeader(USER_ID_HEADER) long ownerId) {
         return service.findByOwner(ownerId);
     }
 
     @GetMapping("/search")
     public List<ItemDto> search(@RequestHeader(USER_ID_HEADER) long userId, @RequestParam String text) {
-        return service.search(text);
+        return service.search(userId, text);
+    }
+
+    @PostMapping("/{itemId}/comment")
+    public CommentDto addComment(@RequestHeader(USER_ID_HEADER) long authorId, @PathVariable long itemId,
+                                 @Valid @RequestBody CommentCreateDto dto) {
+        return service.addComment(authorId, itemId, dto);
     }
 }

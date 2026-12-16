@@ -5,9 +5,11 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import ru.practicum.shareit.exception.NotFoundException;
-import ru.practicum.shareit.item.ItemRepository;
 import ru.practicum.shareit.user.dto.UserDto;
 
 import java.util.List;
@@ -17,31 +19,32 @@ import java.util.Set;
 @Service
 @Slf4j
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class UserServiceImpl implements UserService {
     private final UserRepository repository;
-    private final ItemRepository itemRepository;
     private final Validator validator;
 
     @Override
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public UserDto create(UserDto dto) {
-        User user = UserMapper.toUser(dto);
-        requireUniqueEmail(user);
-        User saved = repository.save(user);
+        requireUniqueEmail(dto.getEmail(), null);
+        User saved = repository.save(UserMapper.toUser(dto));
         log.info("Created user {}", saved.getId());
         return UserMapper.toUserDto(saved);
     }
 
     @Override
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public UserDto update(long userId, UserDto dto) {
-        User current = findUser(userId);
-        User updated = UserMapper.updateUserFields(current, dto);
-        UserDto result = UserMapper.toUserDto(updated);
-        Set<ConstraintViolation<UserDto>> violations = validator.validate(result);
-        if (!violations.isEmpty()) {
-            throw new ConstraintViolationException(violations);
+        User user = findUser(userId);
+        UserDto result = UserMapper.toUpdatedUserDto(user, dto);
+        validate(result);
+        String email = result.getEmail();
+        if (!user.getEmail().equals(email)) {
+            requireUniqueEmail(email, userId);
+            user.setEmail(email);
         }
-        requireUniqueEmail(updated);
-        repository.update(updated);
+        user.setName(result.getName());
         log.info("Updated user {}", userId);
         return result;
     }
@@ -53,29 +56,32 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public List<UserDto> findAll() {
-        return repository.findAll().stream().map(UserMapper::toUserDto).toList();
+        return repository.findAll(Sort.by("id")).stream().map(UserMapper::toUserDto).toList();
     }
 
     @Override
+    @Transactional
     public void delete(long userId) {
-        findUser(userId);
-        itemRepository.deleteByOwnerId(userId);
-        repository.deleteById(userId);
+        repository.delete(findUser(userId));
         log.info("Deleted user {} and their items", userId);
     }
 
-    private void requireUniqueEmail(User user) {
-        Optional<User> existing = repository.findByEmail(user.getEmail());
-        if (existing.isPresent() && !existing.get().getId().equals(user.getId())) {
+    private void requireUniqueEmail(String email, Long userId) {
+        Optional<User> existing = repository.findByEmailIgnoreCase(email);
+        if (existing.isPresent() && !existing.get().getId().equals(userId)) {
             throw new DuplicateEmailException();
         }
     }
 
-    private User findUser(long userId) {
-        return repository.findById(userId).orElseThrow(() -> userNotFound(userId));
+    private void validate(UserDto dto) {
+        Set<ConstraintViolation<UserDto>> violations = validator.validate(dto);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
     }
 
-    private NotFoundException userNotFound(long userId) {
-        return new NotFoundException("User " + userId + " was not found");
+    private User findUser(long userId) {
+        return repository.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User " + userId + " was not found"));
     }
 }
